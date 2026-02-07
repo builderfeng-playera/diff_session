@@ -1,0 +1,19 @@
+{
+  "name": "diff",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Close the gap between where you are and where you need to perform.",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter web dev\" \"cd apps/api && uvicorn main:app --reload --port 8000\"",
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "cd apps/api && uvicorn main:app --reload --port 8000",
+    "build": "pnpm --filter web build",
+    "lint": "pnpm --filter web lint",
+    "db:push": "supabase db push",
+    "db:reset": "supabase db reset",
+    "db:generate-types": "supabase gen types typescript --local > packages/shared/src/database.types.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

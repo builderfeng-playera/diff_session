@@ -1,0 +1,532 @@
+# DIFF — Cursor Project Rules
+# "Close the gap between where you are and where you need to perform."
+
+## PROJECT IDENTITY
+
+- **Product Name**: DIFF
+- **Tagline**: Difference as a Product
+- **Core Concept**: An AI-powered system that detects the gap between a user's current capabilities and a target performance context, then generates a build-focused action plan to close it through real projects, real publishing, and real portfolio output.
+- **Founding Use Case**: Preparing for the Santa Fe Institute Complex Systems Summer School (CSSS), June 8 – July 4, 2025.
+- **Product Vision**: DIFF is the infrastructure for systematic capability gap-closing in the age of AI. It transforms the anxiety of "I'm not ready" into a clear, executable build plan with tangible outputs.
+- **Core Thesis**: The delta between where you are and where you need to perform is not a void to be afraid of — it's a structured space that can be mapped, decomposed into build projects, and converted into portfolio artifacts.
+
+## TARGET USERS (PRD Section 3.1)
+
+1. **The Transitioning Researcher**: Graduate students entering unfamiliar domains for collaborations, summer schools, or cross-disciplinary projects
+2. **The Career Transitioner**: Professionals moving between industries who need to demonstrate competence quickly
+3. **The Ambitious Builder**: Founders entering adjacent verticals who need domain fluency while shipping products
+
+## UNIVERSAL CONSTRAINTS (PRD Section 3.2)
+
+All DIFF users share:
+- **Limited Time**: Days to months, not years → Time-aware prioritization
+- **Limited Budget**: Cannot invest in multi-month programs → Free/low-cost build projects
+- **Less Familiar Domain**: Knowledge gap creates anxiety → Gap visualization reduces ambiguity
+- **Real Deliverables**: Must perform and collaborate → Every action produces publishable artifacts
+
+## TECH STACK (MANDATORY)
+
+- **Frontend**: Next.js 14 (App Router) + React 18 + TypeScript + Tailwind CSS + shadcn/ui
+- **Backend**: Python 3.11+ / FastAPI + Pydantic v2
+- **Database**: PostgreSQL + Supabase (with pgvector extension for embeddings)
+- **LLM**: Anthropic Claude API (claude-sonnet-4-20250514 for most tasks, claude-opus-4-20250514 for complex analysis)
+- **Auth**: Supabase Auth (magic link + GitHub OAuth)
+- **Deployment**: Vercel (frontend) + Railway (backend)
+- **Package Manager**: pnpm (frontend), uv (backend)
+
+## ARCHITECTURE OVERVIEW
+
+```
+diff/
+├── apps/
+│   ├── web/                    # Next.js frontend
+│   └── api/                    # FastAPI backend
+├── packages/
+│   ├── shared/                 # Shared TypeScript types
+│   └── db/                     # Database schemas, migrations, seed
+├── docs/                       # PRD, architecture decisions, API specs
+├── scripts/                    # Dev tooling, data scripts
+└── .cursorrules                # This file
+```
+
+## CORE DOMAIN MODEL
+
+### The 5-Stage Pipeline
+
+Every feature maps to one of these stages:
+
+1. **DEFINE TARGET** — Ingest and parse a target context (URL, document, text)
+2. **ASSESS STATE** — Build user's competence profile from existing work
+3. **COMPUTE DIFF** — Calculate the delta between target and current state
+4. **BUILD PATH** — Generate time-bound build projects that close gaps
+5. **TRACK & SHIP** — Monitor progress, update gap map, assemble portfolio
+
+### Core Features (PRD Section 4.2)
+
+**F1: Target Context Ingestion**
+- Accept URL (syllabus, job posting, program page), uploaded document, or free-text description
+- Parse and extract: required competencies, topics, tools, collaboration expectations, evaluation criteria
+- Output: Structured target profile with weighted competency areas
+
+**F2: Current State Assessment**
+- Input sources: GitHub profile URL, uploaded resume/CV, publication list, blog/Substack URL, free-text self-assessment
+- Map user evidence to target competency dimensions using semantic similarity
+- Output: Competence profile with evidence annotations
+
+**F3: Gap Visualization (The Diff View)**
+- **Green (Strong Overlap):** User has demonstrated evidence in this area. Ready to contribute.
+- **Yellow (Adjacent Possible):** User has related skills. 1–2 build projects away from competence.
+- **Red (Significant Gap):** Limited evidence. Needs sustained, focused building.
+- The gap map is the product's signature interface, inspired by GitHub's diff view but applied to human capabilities.
+
+**F4: Build Path Generator**
+- Generate concrete project briefs: what to build, what to publish, where to share
+- Each project is time-estimated, maps to specific gaps, and produces a defined artifact type (blog post, code repo, analysis notebook, paper draft)
+- Constraint-aware: respects user's available time, existing commitments, and budget
+- Projects are sequenced to build on each other (scaffolded progression)
+
+**F5: Portfolio Tracker**
+- Track completed projects and their published outputs
+- Dynamically update the gap map as artifacts are shipped
+- Generate a shareable portfolio page that demonstrates readiness for the target context
+- Provide a "readiness score" that evolves with each shipped artifact
+
+### Core Entities (Database Schema)
+
+```
+User {
+  id: uuid (PK)
+  email: string
+  name: string
+  github_url: string?
+  portfolio_url: string?
+  created_at: timestamp
+}
+
+TargetContext {
+  id: uuid (PK)
+  user_id: uuid (FK → User)
+  title: string
+  source_url: string?
+  source_text: text?
+  context_type: enum('summer_school', 'job', 'collaboration', 'conference', 'custom')
+  deadline: date?
+  parsed_data: jsonb          # Structured output from LLM parsing
+  created_at: timestamp
+}
+
+CompetencyArea {
+  id: uuid (PK)
+  target_context_id: uuid (FK → TargetContext)
+  name: string                # e.g., "Nonlinear Dynamics"
+  description: text
+  weight: float (0-1)         # Importance in target context
+  embedding: vector(1536)     # For semantic similarity
+  created_at: timestamp
+}
+
+DiffSession {
+  id: uuid (PK)
+  user_id: uuid (FK → User)
+  target_context_id: uuid (FK → TargetContext)
+  status: enum('draft', 'analyzing', 'active', 'completed')
+  prep_start_date: date
+  prep_end_date: date
+  created_at: timestamp
+  updated_at: timestamp
+}
+
+GapScore {
+  id: uuid (PK)
+  diff_session_id: uuid (FK → DiffSession)
+  competency_area_id: uuid (FK → CompetencyArea)
+  score: float (0-1)          # 0 = no evidence, 1 = fully ready
+  status: enum('red', 'yellow', 'green')
+  evidence: jsonb             # Array of {source, description, url}
+  ai_reasoning: text          # LLM's explanation of the assessment
+  updated_at: timestamp
+}
+
+BuildProject {
+  id: uuid (PK)
+  diff_session_id: uuid (FK → DiffSession)
+  title: string
+  description: text
+  week_number: int
+  estimated_hours: float
+  artifact_type: enum('blog_post', 'code_repo', 'notebook', 'paper_draft', 'visualization', 'web_app', 'research_proposal', 'literature_review')
+  target_gaps: uuid[]         # FK → GapScore[] (gaps this project closes)
+  status: enum('planned', 'in_progress', 'completed', 'skipped')
+  sequence_order: int
+  created_at: timestamp
+  completed_at: timestamp?
+}
+
+Artifact {
+  id: uuid (PK)
+  build_project_id: uuid (FK → BuildProject)
+  user_id: uuid (FK → User)
+  title: string
+  type: enum('blog_post', 'code_repo', 'notebook', 'paper_draft', 'visualization', 'web_app', 'research_proposal', 'literature_review')
+  url: string                 # Published URL
+  description: text
+  published_at: timestamp?
+  status: enum('draft', 'published')
+}
+```
+
+### Gap Score Classification
+
+```
+score >= 0.7  → status: 'green'  (Strong Overlap — ready to contribute)
+score >= 0.4  → status: 'yellow' (Adjacent Possible — 1-2 projects away)
+score < 0.4   → status: 'red'    (Significant Gap — needs sustained building)
+```
+
+## API DESIGN
+
+### Backend Routes (FastAPI)
+
+```python
+# Target Context
+POST   /api/v1/targets              # Create new target context
+GET    /api/v1/targets               # List user's targets
+GET    /api/v1/targets/{id}          # Get target with competencies
+POST   /api/v1/targets/{id}/parse    # Trigger LLM parsing of target
+
+# Diff Sessions
+POST   /api/v1/diffs                 # Create new diff session
+GET    /api/v1/diffs                  # List user's diff sessions
+GET    /api/v1/diffs/{id}             # Get full diff with gaps + projects
+POST   /api/v1/diffs/{id}/analyze    # Trigger gap analysis
+POST   /api/v1/diffs/{id}/generate-path  # Generate build path
+
+# Gap Scores
+GET    /api/v1/diffs/{id}/gaps       # Get all gap scores for a session
+PATCH  /api/v1/gaps/{id}             # Update gap score (manual override)
+
+# Build Projects
+GET    /api/v1/diffs/{id}/projects   # Get build projects for a session
+PATCH  /api/v1/projects/{id}         # Update project status
+POST   /api/v1/projects/{id}/complete  # Mark complete + link artifact
+
+# Artifacts
+POST   /api/v1/artifacts             # Create artifact
+GET    /api/v1/artifacts              # List user's artifacts
+GET    /api/v1/portfolio/{user_id}   # Public portfolio view
+
+# User
+GET    /api/v1/me                    # Current user profile
+PATCH  /api/v1/me                    # Update profile
+POST   /api/v1/me/assess             # Submit self-assessment data
+```
+
+### LLM Integration Patterns
+
+```python
+# All LLM calls go through a service layer:
+# apps/api/services/llm_service.py
+
+# Pattern 1: Target Parsing
+# Input: URL content or raw text
+# Output: Structured TargetProfile with competency areas
+# Model: claude-sonnet-4-20250514 (fast, structured)
+
+# Pattern 2: Gap Analysis
+# Input: TargetProfile + UserProfile (evidence from GitHub, resume, etc.)
+# Output: GapScore[] with reasoning
+# Model: claude-opus-4-20250514 (deep analysis)
+
+# Pattern 3: Build Path Generation
+# Input: GapScore[] + constraints (time, budget, preferences)
+# Output: BuildProject[] with sequencing
+# Model: claude-sonnet-4-20250514
+
+# Pattern 4: Project Brief Expansion
+# Input: BuildProject summary + user context
+# Output: Detailed project brief with steps, resources, artifact template
+# Model: claude-sonnet-4-20250514
+```
+
+## FRONTEND ARCHITECTURE
+
+### Page Structure (Next.js App Router)
+
+```
+apps/web/app/
+├── (auth)/
+│   ├── login/page.tsx
+│   └── callback/page.tsx
+├── (dashboard)/
+│   ├── layout.tsx              # Sidebar + header
+│   ├── page.tsx                # Dashboard home (recent diffs)
+│   ├── new/
+│   │   └── page.tsx            # New diff session wizard
+│   ├── diff/[id]/
+│   │   ├── page.tsx            # Gap map view (THE core screen)
+│   │   ├── build-path/page.tsx # Week-by-week build plan
+│   │   ├── projects/page.tsx   # Project list + tracking
+│   │   └── portfolio/page.tsx  # Portfolio preview
+│   └── settings/page.tsx
+├── portfolio/[userId]/         # Public portfolio (no auth)
+│   └── page.tsx
+├── layout.tsx
+└── page.tsx                    # Landing page
+```
+
+### Key UI Components
+
+```
+components/
+├── gap-map/
+│   ├── GapMap.tsx              # THE signature visualization
+│   ├── GapCard.tsx             # Individual competency gap card
+│   ├── GapLegend.tsx           # Green/yellow/red legend
+│   └── GapRadar.tsx            # Radar chart alternative view
+├── build-path/
+│   ├── BuildTimeline.tsx       # Week-by-week timeline
+│   ├── ProjectCard.tsx         # Individual project card
+│   ├── ArtifactBadge.tsx       # Artifact type indicator
+│   └── ProgressRing.tsx        # Overall progress indicator
+├── target/
+│   ├── TargetInput.tsx         # URL/text input for target context
+│   ├── TargetPreview.tsx       # Parsed target competencies
+│   └── CompetencyList.tsx      # Editable competency list
+├── portfolio/
+│   ├── PortfolioGrid.tsx       # Published artifacts grid
+│   ├── ReadinessScore.tsx      # Overall readiness indicator
+│   └── ArtifactCard.tsx        # Individual artifact display
+└── shared/
+    ├── StatusBadge.tsx         # red/yellow/green badges
+    ├── ConfidenceBar.tsx       # Score visualization
+    └── EmptyState.tsx          # Empty states with CTAs
+```
+
+### Design System
+
+```
+Colors:
+  primary:    #1A1A2E (deep navy — knowledge, depth)
+  accent:     #E94560 (coral red — the gap, urgency)
+  success:    #2D6A4F (green — closed gaps)
+  warning:    #E9C46A (yellow — adjacent possible)
+  danger:     #E76F51 (red — significant gap)
+  bg:         #F8F9FA
+  surface:    #FFFFFF
+  text:       #333333
+
+Typography:
+  headings:   Inter (700)
+  body:       Inter (400, 500)
+  mono:       JetBrains Mono (code, scores)
+
+Spacing: Tailwind default scale (4px base)
+
+Border Radius: rounded-lg (8px) for cards, rounded-full for badges
+
+Shadows: shadow-sm for cards, shadow-md for modals
+```
+
+## CODING STANDARDS
+
+### TypeScript (Frontend)
+
+- Strict mode enabled
+- Use `interface` for object shapes, `type` for unions/intersections
+- Prefer named exports
+- Use React Server Components by default; add 'use client' only when needed
+- Use `zod` for runtime validation at API boundaries
+- File naming: kebab-case for files, PascalCase for components
+- No `any` — use `unknown` + type guards if needed
+- Prefer early returns over nested conditionals
+
+```typescript
+// ✅ Good: Typed API response
+interface GapScore {
+  id: string;
+  competencyAreaId: string;
+  competencyName: string;
+  score: number;
+  status: 'red' | 'yellow' | 'green';
+  evidence: Evidence[];
+  aiReasoning: string;
+}
+
+// ✅ Good: Server component with data fetching
+export default async function DiffPage({ params }: { params: { id: string } }) {
+  const diff = await getDiffSession(params.id);
+  if (!diff) notFound();
+  return <GapMap gaps={diff.gaps} />;
+}
+```
+
+### Python (Backend)
+
+- Python 3.11+ with type hints everywhere
+- Pydantic v2 for all request/response models
+- async/await for all I/O operations
+- Use dependency injection via FastAPI's Depends()
+- Service layer pattern: routes → services → repositories
+- Environment variables via pydantic-settings
+
+```python
+# ✅ Good: Service layer pattern
+class DiffService:
+    def __init__(self, db: AsyncSession, llm: LLMService):
+        self.db = db
+        self.llm = llm
+
+    async def analyze_gap(self, diff_id: UUID) -> list[GapScore]:
+        diff = await self.db.get(DiffSession, diff_id)
+        target = await self.db.get(TargetContext, diff.target_context_id)
+        user_profile = await self._build_user_profile(diff.user_id)
+        
+        gap_scores = await self.llm.compute_gap(
+            target_profile=target.parsed_data,
+            user_profile=user_profile,
+        )
+        return gap_scores
+```
+
+### Git Conventions
+
+- Branch naming: `feat/gap-map-visualization`, `fix/target-parsing-error`
+- Commit messages: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`)
+- PR descriptions must reference the pipeline stage (DEFINE/ASSESS/DIFF/BUILD/TRACK)
+
+## LLM PROMPT TEMPLATES
+
+### Target Parsing Prompt
+
+```
+You are analyzing a target context to extract the competency areas a participant would need.
+
+<target_context>
+{raw_content}
+</target_context>
+
+Extract a structured list of competency areas. For each:
+- name: Short label (e.g., "Nonlinear Dynamics")
+- description: What competence in this area looks like
+- weight: Importance (0-1) based on how central it is to the program
+- prerequisites: What foundational knowledge is assumed
+- evidence_signals: What would demonstrate readiness (publications, projects, coursework)
+
+Return as JSON array. Be comprehensive but not redundant. Typically 6-12 competency areas.
+```
+
+### Gap Analysis Prompt
+
+```
+You are assessing the gap between a person's current capabilities and a target context.
+
+<target_competencies>
+{competencies_json}
+</target_competencies>
+
+<user_profile>
+{user_evidence}
+</user_profile>
+
+For each competency area, assess:
+- score (0-1): How ready is this person? 
+  - 0.0-0.3: Little to no evidence of capability
+  - 0.4-0.6: Related experience but not direct; adjacent skills exist
+  - 0.7-1.0: Strong evidence of capability; ready to contribute
+- evidence: Specific items from user profile that support the score
+- reasoning: Explain the assessment in 2-3 sentences
+- bridge_strategy: How their existing skills could connect to this area
+
+Be honest but constructive. Identify bridges from existing strengths.
+Return as JSON array matching competency IDs.
+```
+
+### Build Path Generation Prompt
+
+```
+You are generating a build path — a sequence of concrete projects that close capability gaps.
+
+<gap_analysis>
+{gaps_json}
+</gap_analysis>
+
+<constraints>
+- Available time: {weeks} weeks, {hours_per_week} hours/week
+- Budget: {budget_description}
+- Existing commitments: {commitments}
+- Preferred artifact types: {preferences}
+</constraints>
+
+Generate a week-by-week build plan. Each project must:
+1. Map to one or more specific gaps (reference gap IDs)
+2. Produce a concrete, publishable artifact
+3. Build on previous weeks (scaffolded progression)
+4. Be completable in the estimated time
+5. Bridge FROM the user's existing strengths TOWARD the target competency
+
+For each project provide:
+- title, description, week_number, estimated_hours
+- artifact_type (blog_post, code_repo, notebook, paper_draft, visualization, web_app, research_proposal, literature_review)
+- target_gaps: which gaps this closes
+- key_activities: 3-5 concrete steps
+- resources: specific books, papers, tools, datasets to use
+- publish_channel: where to share the artifact (Substack, GitHub, etc.)
+
+Prioritize: red gaps > yellow gaps > green gaps (maintenance).
+Front-load foundational bridges. End with integration/synthesis projects.
+Return as JSON array.
+```
+
+## TESTING STRATEGY
+
+- **Frontend**: Vitest + React Testing Library for components; Playwright for E2E
+- **Backend**: pytest + httpx for API tests; pytest-asyncio for async
+- **LLM calls**: Mock in tests; use recorded responses for deterministic testing
+- **Database**: Use Supabase local dev (supabase start) for integration tests
+
+## ENVIRONMENT VARIABLES
+
+```env
+# Frontend (.env.local)
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_API_URL=http://localhost:8000
+
+# Backend (.env)
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+ANTHROPIC_API_KEY=
+CORS_ORIGINS=http://localhost:3000
+```
+
+## DEVELOPMENT WORKFLOW
+
+1. Start Supabase locally: `supabase start`
+2. Run migrations: `supabase db push`
+3. Start backend: `cd apps/api && uvicorn main:app --reload`
+4. Start frontend: `cd apps/web && pnpm dev`
+5. Access at http://localhost:3000
+
+## PRIORITY ORDER FOR BUILDING
+
+When in doubt about what to build next, follow this sequence:
+
+1. **Database schema + migrations** (the foundation)
+2. **Target parsing** (DEFINE stage — makes the product real)
+3. **Gap visualization** (DIFF stage — the signature UX moment)
+4. **Build path generation** (BUILD stage — the value delivery)
+5. **Project tracking** (TRACK stage — the engagement loop)
+6. **Portfolio page** (SHIP stage — the shareable output)
+7. **User auth + profiles** (polish — needed but not the core)
+8. **Automated assessment** (enhancement — GitHub parsing etc.)
+
+## IMPORTANT REMINDERS
+
+- This is a REAL product for a REAL use case (SFI CSSS prep starting March 2025)
+- Every feature should work end-to-end before being polished
+- The gap map visualization is THE signature feature — invest extra care here
+- LLM calls should use structured output (JSON mode) for reliability
+- Always handle loading states and errors gracefully in the UI
+- The founding user (Peipei) is the primary tester — optimize for her workflow
+- "Build in public" — the product development itself is content for Substack/GitHub
