@@ -1,0 +1,5 @@
+apps/api
+supabase
+test_steps.py
+*.md
+!README.md
