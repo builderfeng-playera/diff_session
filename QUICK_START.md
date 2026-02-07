@@ -115,7 +115,7 @@ After successful parsing, you should see competencies like:
 
 ### "Failed to parse target" error
 - Check that Anthropic API key is set in `.env`
-- Verify API key is valid: `sk_e5ec71d9_a491add896e4e94da35be769927505a579f8`
+- Add your Anthropic API key to `apps/api/.env`
 - Check API logs for Claude API errors
 
 ### Parsing takes too long

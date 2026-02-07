@@ -91,7 +91,7 @@ The FastAPI backend needs to be deployed separately. Options:
    ```
    SUPABASE_URL=https://your-project.supabase.co
    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   ANTHROPIC_API_KEY=sk_e5ec71d9_a491add896e4e94da35be769927505a579f8
+   ANTHROPIC_API_KEY=your-anthropic-api-key-here
    CORS_ORIGINS=["https://your-vercel-app.vercel.app"]
    ```
 6. **Get the Railway URL** and update `NEXT_PUBLIC_API_URL` in Vercel

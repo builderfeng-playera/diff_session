@@ -48,7 +48,7 @@ cd ../api
 uv sync
 cp .env.example .env
 # Fill in Supabase + Anthropic keys
-# Example Anthropic API key: sk_e5ec71d9_a491add896e4e94da35be769927505a579f8
+# Fill in your Anthropic API key in apps/api/.env
 
 # Database
 cd ../..
