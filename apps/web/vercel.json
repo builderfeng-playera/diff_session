@@ -1,5 +1,6 @@
 {
-  "buildCommand": "pnpm install && pnpm build",
+  "buildCommand": "cd ../../ && pnpm install && cd apps/web && pnpm build",
   "outputDirectory": ".next",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "installCommand": "cd ../../ && pnpm install"
 }
