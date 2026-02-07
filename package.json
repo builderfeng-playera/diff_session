@@ -13,9 +13,6 @@
     "db:reset": "supabase db reset",
     "db:generate-types": "supabase gen types typescript --local > packages/shared/src/database.types.ts"
   },
-  "dependencies": {
-    "next": "14.2.20"
-  },
   "devDependencies": {
     "concurrently": "^8.2.2"
   }
